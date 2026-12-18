@@ -19,7 +19,8 @@ Then start the frontend (`red-cups`) with `VITE_API_BASE_URL=http://localhost:40
 | --- | --- |
 | `npm run dev` | Watch mode with tsx |
 | `npm run build` / `npm start` | Compile to `dist/` and run it |
-| `npm run seed` | Create the admin from `ADMIN_*` env and load demo data. `-- --reset` replaces existing events/guests/payments/receipts |
+| `npm run seed` | Create the admin from `ADMIN_*` env and load demo data into the `main` workspace. `-- --reset` replaces it; `-- --workspace test --reset` reloads the test workspace |
+| `npm run admin:set` | Create/update the `ADMIN_*` admin (also resets a forgotten password). With `--email --mobile --name --workspace --password-env VAR [--seed]` it manages any other admin |
 | `npm test` | Full test suite against `MONGODB_TEST_DB_NAME` (the test database is dropped before and after) |
 | `npm run typecheck` | TypeScript only |
 
@@ -33,7 +34,7 @@ Then start the frontend (`red-cups`) with `VITE_API_BASE_URL=http://localhost:40
 | `JWT_SECRET` | At least 16 characters, random |
 | `JWT_EXPIRES_IN` | Default `12h` |
 | `CORS_ORIGIN` | Comma-separated frontend origins |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | First admin, created only when no admin exists |
+| `ADMIN_EMAIL` / `ADMIN_MOBILE` / `ADMIN_PASSWORD` / `ADMIN_NAME` | Main admin. Created when no admin exists; `npm run admin:set` applies changes later |
 
 ## API
 
@@ -42,7 +43,8 @@ All routes are under `/api`. Everything except `health`, `auth/login` and `verif
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/health` | `{ status, db }` |
-| POST | `/auth/login` | `{ email, password }` → `{ token, admin }`; rate limited |
+| POST | `/auth/login` | `{ identifier, password }` where `identifier` is an email or mobile (`+91 98…`, `098…` work) → `{ token, admin }`; rate limited |
+| POST | `/auth/change-password` | `{ currentPassword, newPassword, confirmPassword }` → fresh `{ token, admin }`; every older session is signed out |
 | GET | `/auth/me` | Current admin |
 | GET/POST | `/events` | |
 | GET/PUT/DELETE | `/events/:id` | Delete returns 409 while guests are registered |
@@ -60,6 +62,27 @@ All routes are under `/api`. Everything except `health`, `auth/login` and `verif
 
 Errors always look like `{ "error": { "code", "message", "fields"? } }`. `fields` maps form field names to messages, the same wording the frontend uses.
 
+## Workspaces (real vs test data)
+
+Each admin belongs to a **workspace**. `main` holds the real data; a test admin in workspace `test` has its own events, guests, payments, receipts, settings and numbering, and can't see or change anything in `main` (the API returns 404). The workspace comes from the signed-in admin and is applied to every query automatically. A query that runs without one throws rather than reading across workspaces. Public QR verification works for both.
+
+Create a test admin with sample data:
+
+```bash
+TEST_ADMIN_PASSWORD='…' npm run admin:set -- --email test@example.com --mobile 9xxxxxxxxx \
+  --name "Test Admin" --workspace test --password-env TEST_ADMIN_PASSWORD --seed
+```
+
+Data created before workspaces existed is moved into `main` automatically on startup.
+
+## Deploying to Vercel
+
+`src/app.ts` default-exports the app, so Vercel's zero-config Express support uses it. It connects to MongoDB on the first request and reuses the connection after that.
+
+1. In the Vercel project, set **all** variables from `.env.example` (`MONGODB_URI`, `JWT_SECRET`, `CORS_ORIGIN` = your deployed frontend URL, `PUBLIC_APP_URL`, `NODE_ENV=production`, …).
+2. In MongoDB Atlas → Network Access, allow Vercel to connect (Vercel has no fixed IPs, so this usually means `0.0.0.0/0` with a strong password).
+3. Point the frontend's `VITE_API_BASE_URL` at `https://<your-api>.vercel.app/api`.
+
 ## Business rules and how they're enforced
 
 - **Money is stored as integer paise** and returned as rupees, so `0.1 + 0.2` adds up to exactly `0.3`. Amounts allow at most 2 decimals.
@@ -73,4 +96,4 @@ Errors always look like `{ "error": { "code", "message", "fields"? } }`. `fields
 
 ## Tests
 
-`npm test` runs 97 tests across auth, events, guests, payments, receipts, verification, settings and attendance. They include the edge cases: invalid/expired/forged tokens, malformed JSON and ids, every validation message, duplicate and concurrent registrations, concurrent overpayment, floating-point sums, editing and deleting payments, cascade deletes, receipt reuse and regeneration, and simultaneous check-ins.
+`npm test` runs 115 tests across auth (email and mobile login, password change), workspaces, events, guests, payments, receipts, verification, settings and attendance. They include the edge cases: invalid/expired/forged tokens, malformed JSON and ids, every validation message, duplicate and concurrent registrations, concurrent overpayment, floating-point sums, editing and deleting payments, cascade deletes, receipt reuse and regeneration, and simultaneous check-ins.

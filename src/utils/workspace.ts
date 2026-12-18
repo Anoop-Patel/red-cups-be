@@ -18,10 +18,19 @@ interface Ctx {
 }
 const als = new AsyncLocalStorage<Ctx>();
 
-export const runInWorkspace = <T>(workspace: string, fn: () => T): T => als.run({ workspace }, fn);
+/**
+ * Mongoose queries are lazy: they run when awaited. Starting thenables inside
+ * the context means `runInWorkspace(ws, () => Model.find())` is scoped too.
+ */
+const startInside = <T>(fn: () => T): T => {
+  const r = fn() as unknown;
+  return (r && typeof (r as PromiseLike<unknown>).then === 'function' ? Promise.resolve(r) : r) as T;
+};
+
+export const runInWorkspace = <T>(workspace: string, fn: () => T): T => als.run({ workspace }, () => startInside(fn));
 
 /** For the few cross-workspace lookups (public QR verification by random token). */
-export const runUnscoped = <T>(fn: () => T): T => als.run({ workspace: null, unscoped: true }, fn);
+export const runUnscoped = <T>(fn: () => T): T => als.run({ workspace: null, unscoped: true }, () => startInside(fn));
 
 /** Current workspace, or null inside runUnscoped. Throws when there is no context. */
 export const currentWorkspace = (): string | null => {

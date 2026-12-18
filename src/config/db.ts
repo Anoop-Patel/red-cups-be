@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { env } from './env.js';
 
 export const connectDb = async (dbName: string = env.MONGODB_DB_NAME) => {
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
   mongoose.set('strictQuery', true);
   await mongoose.connect(env.MONGODB_URI, { dbName, serverSelectionTimeoutMS: 15000 });
   await migrateToWorkspaces();
