@@ -52,7 +52,13 @@ export const createApp = ({ lazyDb = false } = {}) => {
   // Friendly root, so opening the deployment URL doesn't look broken
   app.get('/', (_req, res) => res.json({ name: 'Red Cups API', health: '/api/health' }));
   if (envProblems.length) {
-    app.use((_req, res) => {
+    // Readable from any origin (it carries no data), so the frontend can show the real problem
+    // instead of a bare "CORS error"
+    app.use((req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE');
+      if (req.method === 'OPTIONS') return void res.status(204).end();
       res.status(503).json({
         error: { code: 'CONFIG_ERROR', message: `Server configuration is incomplete. Set these environment variables: ${envProblems.join('; ')}` },
       });

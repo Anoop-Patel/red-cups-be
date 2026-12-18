@@ -43,4 +43,5 @@ if (!parsed.success) {
 export const env = parsed.success
   ? parsed.data
   : schema.parse({ MONGODB_URI: 'mongodb://invalid', JWT_SECRET: 'x'.repeat(32) });
-export const corsOrigins = env.CORS_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean);
+// "https://app.vercel.app/" and "https://app.vercel.app" are the same origin: drop trailing slashes
+export const corsOrigins = env.CORS_ORIGIN.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
