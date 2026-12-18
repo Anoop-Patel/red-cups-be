@@ -11,6 +11,8 @@ const adminSchema = new Schema(
     /** Tokens issued before this moment are rejected (set on password change) */
     passwordChangedAt: { type: Date, default: null },
     role: { type: String, enum: ['admin'], default: 'admin' },
+    /** Data partition this admin works in: 'main' (real) or e.g. 'test' (sample data only) */
+    workspace: { type: String, default: 'main', trim: true, match: /^[a-z0-9-]{1,32}$/ },
   },
   { timestamps: true },
 );
@@ -26,6 +28,7 @@ adminSchema.set('toJSON', {
       email: ret.email,
       mobile: ret.mobile ?? null,
       role: ret.role,
+      workspace: ret.workspace ?? 'main',
       avatarInitials: name.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('') || 'A',
     };
   },

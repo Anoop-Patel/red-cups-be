@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { authService } from '../services/authService.js';
 import { ApiError } from '../utils/errors.js';
+import { runInWorkspace } from '../utils/workspace.js';
 
 export interface AuthPayload {
   sub: string;
@@ -30,13 +31,14 @@ export const requireAdmin: RequestHandler = (req, _res, next) => {
     return next(ApiError.unauthorized(EXPIRED));
   }
   if (payload.role !== 'admin') return next(ApiError.unauthorized());
-  // Reject tokens for deleted admins and tokens issued before the last password change
+  // Reject tokens for deleted admins and tokens issued before the last password change,
+  // then run the rest of the request inside the admin's workspace
   authService
-    .tokensValidAfter(payload.sub)
-    .then((validAfter) => {
-      if (validAfter === null || (payload.iat ?? 0) < validAfter) return next(ApiError.unauthorized(EXPIRED));
+    .sessionContext(payload.sub)
+    .then((ctx) => {
+      if (!ctx || (payload.iat ?? 0) < ctx.validAfter) return next(ApiError.unauthorized(EXPIRED));
       req.admin = payload;
-      next();
+      runInWorkspace(ctx.workspace, () => next());
     })
     .catch(next);
 };

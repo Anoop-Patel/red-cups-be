@@ -32,7 +32,7 @@ describe('auth', () => {
   it('validates the login body', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: 'not-an-email' });
     expect(res.status).toBe(400);
-    expect(res.body.error.fields).toMatchObject({ identifier: 'Enter a valid email', password: expect.any(String) });
+    expect(res.body.error.fields).toMatchObject({ identifier: 'Enter a valid email or 10-digit mobile number', password: expect.any(String) });
   });
 
   it('returns 400 for malformed JSON', async () => {

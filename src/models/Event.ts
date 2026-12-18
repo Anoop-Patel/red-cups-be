@@ -1,5 +1,6 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import { applyApiTransform } from './toJSON.js';
+import { workspaceScoped } from '../utils/workspace.js';
 
 const eventSchema = new Schema(
   {
@@ -12,7 +13,8 @@ const eventSchema = new Schema(
   },
   { timestamps: true },
 );
-eventSchema.index({ date: 1 });
+eventSchema.plugin(workspaceScoped);
+eventSchema.index({ workspace: 1, date: 1 });
 applyApiTransform(eventSchema, ['fee']);
 
 export type EventDoc = InferSchemaType<typeof eventSchema>;

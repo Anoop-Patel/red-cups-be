@@ -1,10 +1,11 @@
 import { Schema, Types, model, type InferSchemaType } from 'mongoose';
 import { applyApiTransform } from './toJSON.js';
+import { workspaceScoped } from '../utils/workspace.js';
 
 /** Immutable snapshot of a guest's account at the time it was issued. */
 const receiptSchema = new Schema(
   {
-    receiptNo: { type: String, required: true, unique: true },
+    receiptNo: { type: String, required: true },
     guestId: { type: Schema.Types.ObjectId, ref: 'Guest', required: true, index: true },
     verificationToken: { type: String, required: true },
     guestName: String,
@@ -30,6 +31,8 @@ const receiptSchema = new Schema(
   },
   { versionKey: false },
 );
+receiptSchema.plugin(workspaceScoped);
+receiptSchema.index({ workspace: 1, receiptNo: 1 }, { unique: true });
 receiptSchema.index({ guestId: 1, generatedAt: -1 });
 applyApiTransform(receiptSchema, ['totalFee', 'amountPaid', 'pendingAmount', 'paymentAmount'], ['guestId', 'eventId', 'paymentId']);
 

@@ -1,9 +1,10 @@
 import { Schema, Types, model, type InferSchemaType } from 'mongoose';
 import { applyApiTransform } from './toJSON.js';
+import { workspaceScoped } from '../utils/workspace.js';
 
 const guestSchema = new Schema(
   {
-    guestCode: { type: String, required: true, unique: true },
+    guestCode: { type: String, required: true },
     verificationToken: { type: String, required: true, unique: true },
     fullName: { type: String, required: true, trim: true, maxlength: 60 },
     countryCode: { type: String, required: true },
@@ -22,6 +23,8 @@ const guestSchema = new Schema(
   },
   { timestamps: true },
 );
+guestSchema.plugin(workspaceScoped);
+guestSchema.index({ workspace: 1, guestCode: 1 }, { unique: true });
 // One registration per phone number per event (race-safe duplicate check)
 guestSchema.index({ eventId: 1, countryCode: 1, mobile: 1 }, { unique: true });
 guestSchema.index({ createdAt: -1 });

@@ -2,7 +2,7 @@ import { Schema, model } from 'mongoose';
 
 const settingsSchema = new Schema(
   {
-    _id: { type: String, default: 'app' },
+    _id: { type: String, required: true }, // = workspace
     organizationName: { type: String, default: 'Red Cups', maxlength: 60 },
     contactPhone: { type: String, default: '+91 98765 00000', maxlength: 30 },
     contactEmail: { type: String, default: 'hello@redcups.in', maxlength: 120 },

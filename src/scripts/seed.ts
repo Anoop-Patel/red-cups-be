@@ -1,7 +1,9 @@
 /*
- * Seeds demo data (4 events, 24 guests, payments, receipts) + the admin account.
- *   npm run seed            – only if the database has no events/guests yet
- *   npm run seed -- --reset – wipe events/guests/payments/receipts/counters first
+ * Seeds demo data (4 events, 24 guests, payments, receipts) into a workspace.
+ *   npm run seed                              – "main", only if it has no events/guests yet
+ *   npm run seed -- --reset                   – wipe that workspace's data first
+ *   npm run seed -- --workspace test --reset  – reload the test workspace's sample data
+ * Also creates the env admin (ADMIN_*) when no admin exists.
  * Dates are relative to today so dashboards always show recent activity.
  */
 import { Types } from 'mongoose';
@@ -15,7 +17,8 @@ import { Receipt } from '../models/Receipt.js';
 import { authService } from '../services/authService.js';
 import { settingsService } from '../services/settingsService.js';
 import { addDays, todayIST } from '../utils/dates.js';
-import { newVerificationToken, sequenceId } from '../utils/ids.js';
+import { counterId, newVerificationToken, sequenceId } from '../utils/ids.js';
+import { DEFAULT_WORKSPACE, runInWorkspace } from '../utils/workspace.js';
 import { statusFor, toPaise } from '../utils/money.js';
 
 type Method = 'Cash' | 'UPI' | 'Bank Transfer' | 'Other';
@@ -55,10 +58,12 @@ const GUESTS: { name: string; gender: Gender; mobile: string; event: number; reg
   { name: 'Harsh Vardhan', gender: 'Male', mobile: '9958012345', event: 3, regOffset: 68, pays: [[2000, 68, 'Bank Transfer']] },
 ];
 
+/** Must run inside runInWorkspace(): every query and insert is scoped to it. */
 export const seedDemoData = async ({ reset = false } = {}) => {
+  const counterIds = ['guest', 'receipt', 'txn'].map((n) => counterId(n));
   if (reset) {
-    await Promise.all([Event.deleteMany({}), Guest.deleteMany({}), Payment.deleteMany({}), Receipt.deleteMany({}), Counter.deleteMany({})]);
-  } else if ((await Event.estimatedDocumentCount()) || (await Guest.estimatedDocumentCount())) {
+    await Promise.all([Event.deleteMany({}), Guest.deleteMany({}), Payment.deleteMany({}), Receipt.deleteMany({}), Counter.deleteMany({ _id: { $in: counterIds } })]);
+  } else if ((await Event.countDocuments()) || (await Guest.countDocuments())) {
     return { skipped: true as const };
   }
 
@@ -162,7 +167,7 @@ export const seedDemoData = async ({ reset = false } = {}) => {
       ['guest', GUESTS.length],
       ['receipt', receipts.length],
       ['txn', txn],
-    ] as [string, number][]).map(([name, seq]) => ({ updateOne: { filter: { _id: name }, update: { $max: { seq } }, upsert: true } })),
+    ] as [string, number][]).map(([name, seq]) => ({ updateOne: { filter: { _id: counterId(name) }, update: { $max: { seq } }, upsert: true } })),
   );
   return { skipped: false as const, events: events.length, guests: guests.length, payments: payments.length, receipts: receipts.length };
 };
@@ -170,13 +175,18 @@ export const seedDemoData = async ({ reset = false } = {}) => {
 const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()!);
 if (isMain) {
   const reset = process.argv.includes('--reset');
+  const wsArg = process.argv.indexOf('--workspace');
+  const workspace = wsArg > -1 ? process.argv[wsArg + 1] : DEFAULT_WORKSPACE;
+  if (!workspace || !/^[a-z0-9-]{1,32}$/.test(workspace)) throw new Error('--workspace must be lowercase letters, digits or hyphens');
   (async () => {
     await connectDb();
     const created = await authService.ensureAdmin();
-    await settingsService.get();
-    const result = await seedDemoData({ reset });
+    const result = await runInWorkspace(workspace, async () => {
+      await settingsService.get();
+      return seedDemoData({ reset });
+    });
     console.log(created ? `Admin created: ${env.ADMIN_EMAIL}` : 'Admin account already exists');
-    console.log(result.skipped ? 'Data already present – nothing seeded (use --reset to replace it).' : `Seeded ${JSON.stringify(result)} into "${env.MONGODB_DB_NAME}"`);
+    console.log(result.skipped ? 'Data already present – nothing seeded (use --reset to replace it).' : `Seeded ${JSON.stringify(result)} into workspace "${workspace}" of "${env.MONGODB_DB_NAME}"`);
     await disconnectDb();
   })().catch(async (err) => {
     console.error(err);

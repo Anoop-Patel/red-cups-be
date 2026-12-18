@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { Admin } from '../models/Admin.js';
 import { ApiError } from '../utils/errors.js';
 import { normaliseLoginMobile } from '../validation/schemas.js';
+import { DEFAULT_WORKSPACE } from '../utils/workspace.js';
 
 // Compared when the account doesn't exist so response time doesn't reveal valid logins
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
@@ -48,11 +49,14 @@ export const authService = {
     return { token: signToken(admin), admin };
   },
 
-  /** Seconds since epoch before which tokens are no longer accepted (0 = none). */
-  async tokensValidAfter(id: string) {
-    const admin = await Admin.findById(id).select('passwordChangedAt').lean();
+  /** Workspace + the time (epoch seconds) before which tokens are rejected. Null if the admin is gone. */
+  async sessionContext(id: string) {
+    const admin = await Admin.findById(id).select('passwordChangedAt workspace').lean();
     if (!admin) return null;
-    return admin.passwordChangedAt ? Math.floor(new Date(admin.passwordChangedAt).getTime() / 1000) : 0;
+    return {
+      workspace: admin.workspace || DEFAULT_WORKSPACE,
+      validAfter: admin.passwordChangedAt ? Math.floor(new Date(admin.passwordChangedAt).getTime() / 1000) : 0,
+    };
   },
 
   /** Create the first admin from env if none exists. */
@@ -67,17 +71,23 @@ export const authService = {
     return true;
   },
 
-  /** Create or update the env admin (email, mobile, name, password). Signs out existing sessions. */
-  async upsertEnvAdmin() {
-    const email = env.ADMIN_EMAIL.toLowerCase();
-    const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, BCRYPT_ROUNDS);
+  /** Create or update an admin (matched by email or mobile). Signs out its existing sessions. */
+  async upsertAdmin(input: { email: string; mobile?: string | null; name: string; password: string; workspace?: string }) {
+    const email = input.email.toLowerCase();
     const or: Record<string, string>[] = [{ email }];
-    if (env.ADMIN_MOBILE) or.push({ mobile: env.ADMIN_MOBILE });
-    const existing = await Admin.findOne({ $or: or });
-    const fields = { name: env.ADMIN_NAME, email, mobile: env.ADMIN_MOBILE ?? null, passwordHash };
-    if (existing) {
-      existing.set({ ...fields, passwordChangedAt: new Date(Math.floor(Date.now() / 1000) * 1000) });
-      await existing.save();
+    if (input.mobile) or.push({ mobile: input.mobile });
+    const matches = await Admin.find({ $or: or });
+    if (matches.length > 1) throw new Error('That email and mobile belong to two different admins');
+    const fields = {
+      name: input.name,
+      email,
+      mobile: input.mobile ?? null,
+      workspace: input.workspace ?? DEFAULT_WORKSPACE,
+      passwordHash: await bcrypt.hash(input.password, BCRYPT_ROUNDS),
+    };
+    if (matches[0]) {
+      matches[0].set({ ...fields, passwordChangedAt: new Date(Math.floor(Date.now() / 1000) * 1000) });
+      await matches[0].save();
       return 'updated' as const;
     }
     await Admin.create(fields);

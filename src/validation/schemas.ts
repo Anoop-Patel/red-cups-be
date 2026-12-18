@@ -118,21 +118,23 @@ export type PaymentUpdateInput = z.infer<typeof paymentUpdateSchema>;
 
 /* ---------------- Auth & settings ---------------- */
 /** Login with email OR mobile. `email` is accepted as an alias for older clients. */
-export const loginSchema = z
-  .object({
-    identifier: z.string().trim().optional(),
-    email: z.string().trim().optional(),
+export const loginSchema = z.preprocess(
+  (v) => (v && typeof v === 'object' ? { ...(v as object), identifier: (v as Record<string, unknown>).identifier ?? (v as Record<string, unknown>).email } : v),
+  z.object({
+    identifier: z
+      .string({ required_error: 'Enter your email or mobile number', invalid_type_error: 'Enter your email or mobile number' })
+      .trim()
+      .min(1, 'Enter your email or mobile number')
+      .superRefine((id, ctx) => {
+        if (id.includes('@')) {
+          if (!z.string().email().safeParse(id).success) ctx.addIssue({ code: 'custom', message: 'Enter a valid email' });
+        } else if (!/^\d{10}$/.test(normaliseLoginMobile(id))) {
+          ctx.addIssue({ code: 'custom', message: 'Enter a valid email or 10-digit mobile number' });
+        }
+      }),
     password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required'),
-  })
-  .transform((v) => ({ identifier: (v.identifier || v.email || '').trim(), password: v.password }))
-  .superRefine((v, ctx) => {
-    if (!v.identifier) return ctx.addIssue({ code: 'custom', path: ['identifier'], message: 'Enter your email or mobile number' });
-    if (v.identifier.includes('@')) {
-      if (!z.string().email().safeParse(v.identifier).success) ctx.addIssue({ code: 'custom', path: ['identifier'], message: 'Enter a valid email' });
-    } else if (!/^\d{10}$/.test(normaliseLoginMobile(v.identifier))) {
-      ctx.addIssue({ code: 'custom', path: ['identifier'], message: 'Enter a valid email or 10-digit mobile number' });
-    }
-  });
+  }),
+);
 
 /** "+91 95496 93417", "09549693417", "919549693417" → "9549693417" */
 export const normaliseLoginMobile = (raw: string) => {

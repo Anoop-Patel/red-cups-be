@@ -12,6 +12,7 @@ export const applyApiTransform = (schema: Schema, moneyFields: string[] = [], re
     transform: (_doc, ret: Record<string, unknown>) => {
       ret.id = String(ret._id);
       delete ret._id;
+      delete ret.workspace;
       for (const f of moneyFields) if (typeof ret[f] === 'number') ret[f] = toRupees(ret[f] as number);
       for (const f of refFields) if (ret[f] != null) ret[f] = String(ret[f]);
       for (const k of ['createdAt', 'updatedAt', 'generatedAt', 'checkedInAt']) {

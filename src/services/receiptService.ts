@@ -6,6 +6,7 @@ import { Receipt, type ReceiptDoc } from '../models/Receipt.js';
 import { ApiError } from '../utils/errors.js';
 import { nextSequence, sequenceId } from '../utils/ids.js';
 import { latestPayment } from './ledger.js';
+import { runUnscoped } from '../utils/workspace.js';
 
 export const isReceiptOutdated = (r: ReceiptDoc, g: GuestDoc, last: PaymentDoc | null) =>
   r.totalFee !== g.totalFee ||
@@ -84,13 +85,18 @@ export const receiptService = {
   },
 
   /** Public QR verification – returns only what door staff need. */
-  async verify(token: string) {
+  verify(token: string) {
+    // Tokens are random and globally unique, so this public lookup spans workspaces
+    return runUnscoped(() => receiptService.verifyUnscoped(token));
+  },
+
+  async verifyUnscoped(token: string) {
     if (!/^[A-F0-9]{8,64}$/i.test(token)) throw ApiError.notFound('Registration');
     const guest = await Guest.findOne({ verificationToken: token.toUpperCase() });
     if (!guest) throw ApiError.notFound('Registration');
     const [event, receipt] = await Promise.all([
-      Event.findById(guest.eventId),
-      Receipt.findOne({ guestId: guest._id }).sort({ generatedAt: -1, _id: -1 }),
+      Event.findOne({ _id: guest.eventId, workspace: guest.get('workspace') }),
+      Receipt.findOne({ guestId: guest._id, workspace: guest.get('workspace') }).sort({ generatedAt: -1, _id: -1 }),
     ]);
     const m = guest.mobile;
     return {

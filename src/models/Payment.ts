@@ -1,9 +1,10 @@
 import { Schema, Types, model, type InferSchemaType } from 'mongoose';
 import { applyApiTransform } from './toJSON.js';
+import { workspaceScoped } from '../utils/workspace.js';
 
 const paymentSchema = new Schema(
   {
-    transactionId: { type: String, required: true, unique: true },
+    transactionId: { type: String, required: true },
     guestId: { type: Schema.Types.ObjectId, ref: 'Guest', required: true, index: true },
     guestName: { type: String, required: true },
     amount: { type: Number, required: true, min: 1 }, // paise
@@ -13,7 +14,9 @@ const paymentSchema = new Schema(
   },
   { timestamps: true },
 );
-paymentSchema.index({ paymentDate: -1, createdAt: -1 });
+paymentSchema.plugin(workspaceScoped);
+paymentSchema.index({ workspace: 1, transactionId: 1 }, { unique: true });
+paymentSchema.index({ workspace: 1, paymentDate: -1, createdAt: -1 });
 applyApiTransform(paymentSchema, ['amount'], ['guestId']);
 
 export type PaymentDoc = InferSchemaType<typeof paymentSchema> & { _id: Types.ObjectId };
