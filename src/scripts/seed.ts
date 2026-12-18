@@ -178,6 +178,10 @@ if (isMain) {
   const wsArg = process.argv.indexOf('--workspace');
   const workspace = wsArg > -1 ? process.argv[wsArg + 1] : DEFAULT_WORKSPACE;
   if (!workspace || !/^[a-z0-9-]{1,32}$/.test(workspace)) throw new Error('--workspace must be lowercase letters, digits or hyphens');
+  if (workspace === DEFAULT_WORKSPACE && !process.argv.includes('--allow-main')) {
+    console.error('Refusing to load demo data into the real "main" workspace. Use --workspace test, or add --allow-main if you really mean it.');
+    process.exit(1);
+  }
   (async () => {
     await connectDb();
     const created = await authService.ensureAdmin();

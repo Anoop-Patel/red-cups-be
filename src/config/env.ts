@@ -43,5 +43,15 @@ if (!parsed.success) {
 export const env = parsed.success
   ? parsed.data
   : schema.parse({ MONGODB_URI: 'mongodb://invalid', JWT_SECRET: 'x'.repeat(32) });
-// "https://app.vercel.app/" and "https://app.vercel.app" are the same origin: drop trailing slashes
-export const corsOrigins = env.CORS_ORIGIN.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+/** The app's own frontends are always allowed, so a mistyped CORS_ORIGIN can't lock admins out. */
+const BUILT_IN_ORIGINS = ['https://red-cups.vercel.app', 'http://localhost:5173', 'http://localhost:5180'];
+
+// Tolerate quotes, spaces and trailing slashes ("https://app.vercel.app/" is the same origin as "https://app.vercel.app")
+export const corsOrigins = [
+  ...new Set([
+    ...BUILT_IN_ORIGINS,
+    ...env.CORS_ORIGIN.split(/[,\s]+/)
+      .map((s) => s.trim().replace(/^["']|["']$/g, '').replace(/\/+$/, ''))
+      .filter(Boolean),
+  ]),
+];

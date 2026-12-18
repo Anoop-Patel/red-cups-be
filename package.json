@@ -12,7 +12,8 @@
     "seed": "tsx src/scripts/seed.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "admin:set": "tsx src/scripts/setAdmin.ts"
+    "admin:set": "tsx src/scripts/setAdmin.ts",
+    "data:clear": "tsx src/scripts/clearWorkspace.ts"
   },
   "engines": {
     "node": ">=20"
