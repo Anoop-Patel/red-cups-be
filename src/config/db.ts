@@ -1,10 +1,10 @@
 import mongoose from 'mongoose';
-import { env } from './env.js';
+import { env, isServerless } from './env.js';
 
 export const connectDb = async (dbName: string = env.MONGODB_DB_NAME) => {
   if (mongoose.connection.readyState === 1) return mongoose.connection;
   mongoose.set('strictQuery', true);
-  await mongoose.connect(env.MONGODB_URI, { dbName, serverSelectionTimeoutMS: 15000 });
+  await mongoose.connect(env.MONGODB_URI, { dbName, serverSelectionTimeoutMS: isServerless ? 8000 : 15000 });
   await migrateToWorkspaces();
   // Build unique indexes before serving traffic – they enforce business rules
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
