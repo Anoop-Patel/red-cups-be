@@ -4,9 +4,10 @@ import express, { type RequestHandler } from 'express';
 import * as helmetModule from 'helmet';
 import morgan from 'morgan';
 import { connectDb } from './config/db.js';
-import { corsOrigins, env } from './config/env.js';
+import { corsOrigins, env, envProblems } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { router } from './routes/index.js';
+import { ApiError } from './utils/errors.js';
 import { authService } from './services/authService.js';
 
 // helmet ships separate ESM and CJS typings, and Vercel's builder type-checks against a
@@ -22,7 +23,12 @@ const ensureDb: RequestHandler = (_req, _res, next) => {
     .then(() => authService.ensureAdmin())
     .catch((err) => {
       dbReady = null; // retry on the next request
-      throw err;
+      console.error('MongoDB connection failed:', err instanceof Error ? err.message : err);
+      throw new ApiError(
+        503,
+        'DB_UNAVAILABLE',
+        'Cannot connect to the database. Check MONGODB_URI and that Atlas → Network Access allows this server (0.0.0.0/0 for Vercel).',
+      );
     });
   dbReady.then(() => next(), next);
 };
@@ -43,6 +49,15 @@ export const createApp = ({ lazyDb = false } = {}) => {
   app.use(compression());
   app.use(express.json({ limit: '100kb' }));
   if (env.NODE_ENV !== 'test') app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+  // Friendly root, so opening the deployment URL doesn't look broken
+  app.get('/', (_req, res) => res.json({ name: 'Red Cups API', health: '/api/health' }));
+  if (envProblems.length) {
+    app.use((_req, res) => {
+      res.status(503).json({
+        error: { code: 'CONFIG_ERROR', message: `Server configuration is incomplete. Set these environment variables: ${envProblems.join('; ')}` },
+      });
+    });
+  }
   if (lazyDb) app.use('/api', ensureDb);
 
   app.use('/api', router);

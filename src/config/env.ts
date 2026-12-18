@@ -21,11 +21,26 @@ const schema = z.object({
   ADMIN_NAME: z.string().default('Event Admin'),
 });
 
+/** True on Vercel (serverless): never exit the process there, report the problem instead. */
+export const isServerless = !!process.env.VERCEL;
+
 const parsed = schema.safeParse(process.env);
+
+/**
+ * Names (never values) of missing/invalid variables. On Vercel the API stays up and
+ * answers every request with a 503 listing them, instead of crashing the function.
+ */
+export const envProblems: string[] = parsed.success
+  ? []
+  : Object.entries(parsed.error.flatten().fieldErrors).map(([k, v]) => `${k}: ${(v ?? []).join(', ')}`);
+
 if (!parsed.success) {
-  console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
-  process.exit(1);
+  console.error('Invalid environment configuration →', envProblems.join(' | '));
+  if (!isServerless) process.exit(1);
 }
 
-export const env = parsed.data;
+// With invalid config on Vercel, fall back to inert placeholders; the config guard blocks every route.
+export const env = parsed.success
+  ? parsed.data
+  : schema.parse({ MONGODB_URI: 'mongodb://invalid', JWT_SECRET: 'x'.repeat(32) });
 export const corsOrigins = env.CORS_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean);

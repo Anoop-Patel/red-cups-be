@@ -1,6 +1,11 @@
+/*
+ * Long-running server (npm run dev / npm start).
+ * On Vercel this file is never started as a server: it only re-exports the
+ * serverless app, so whichever entry file Vercel picks, nothing calls listen() or exit().
+ */
+import app, { createApp } from './app.js';
 import { connectDb, disconnectDb } from './config/db.js';
-import { env } from './config/env.js';
-import { createApp } from './app.js';
+import { env, isServerless } from './config/env.js';
 import { authService } from './services/authService.js';
 
 const start = async () => {
@@ -17,7 +22,11 @@ const start = async () => {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 };
 
-start().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!isServerless) {
+  start().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;
