@@ -60,7 +60,17 @@ export const createApp = ({ lazyDb = false } = {}) => {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE');
       if (req.method === 'OPTIONS') return void res.status(204).end();
       res.status(503).json({
-        error: { code: 'CONFIG_ERROR', message: `Server configuration is incomplete. Set these environment variables: ${envProblems.join('; ')}` },
+        error: {
+          code: 'CONFIG_ERROR',
+          message: `Server configuration is incomplete. Set these environment variables: ${envProblems.join('; ')}`,
+          // Names only (never values), to spot typos, the wrong project or a missing redeploy
+          diagnostics: {
+            vercelEnv: process.env.VERCEL_ENV ?? null,
+            commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+            similarNamesFound: Object.keys(process.env).filter((k) => /mongo|jwt|secret/i.test(k)),
+            hint: 'Add the variables to this project with "Production" ticked, then Redeploy. Existing deployments never pick up new variables.',
+          },
+        },
       });
     });
   }
