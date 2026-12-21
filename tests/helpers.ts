@@ -36,7 +36,7 @@ export const createEvent = async (over: Record<string, unknown> = {}) => {
     ...over,
   });
   if (res.status !== 201) throw new Error(`createEvent: ${res.status} ${JSON.stringify(res.body)}`);
-  return res.body as { id: string; fee: number };
+  return res.body as { id: string; fee: number; date: string };
 };
 
 export const guestBody = (eventId: string, over: Record<string, unknown> = {}) => ({

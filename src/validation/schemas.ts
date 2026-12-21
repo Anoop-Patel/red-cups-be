@@ -41,6 +41,13 @@ export const eventSchema = z.object({
   venue: z.string({ required_error: 'Venue is required' }).trim().min(1, 'Venue is required').max(160),
   fee: amount('Event fee'),
   description: z.string().trim().max(1000).optional().default(''),
+  chiefGuest: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/\s+/g, ' '))
+    .pipe(z.string().max(100, 'Keep it under 100 characters'))
+    .optional()
+    .default(''),
   registrationStatus: z.enum(['Open', 'Closed']).optional().default('Open'),
 });
 export type EventInput = z.infer<typeof eventSchema>;
@@ -60,7 +67,7 @@ const guestBase = z.object({
         .regex(/^[\p{L}\s.'-]+$/u, 'Use letters, spaces, dots and hyphens only'),
     ),
   countryCode: z.string({ required_error: 'Country code is required' }).refine((c) => c in COUNTRY_RULES, 'Unsupported country code'),
-  mobile: z.string({ required_error: 'Mobile number is required' }).transform((s) => s.replace(/\D/g, '')),
+  mobile: z.string({ invalid_type_error: 'Enter a valid mobile number' }).optional().default('').transform((s) => s.replace(/\D/g, '')),
   gender: z.enum(['Male', 'Female', 'Other'], { errorMap: () => ({ message: 'Select a gender' }) }),
   eventId: objectId('event'),
   registrationDate: isoDate('Registration date', { notFuture: true }),
@@ -69,7 +76,7 @@ const guestBase = z.object({
 
 const checkMobile = (v: { countryCode: string; mobile: string }, ctx: z.RefinementCtx) => {
   const rule = COUNTRY_RULES[v.countryCode];
-  if (!v.mobile) return ctx.addIssue({ code: 'custom', path: ['mobile'], message: 'Mobile number is required' });
+  if (!v.mobile) return; // optional
   if (!rule) return;
   if (v.mobile.length < rule.min || v.mobile.length > rule.max) {
     ctx.addIssue({

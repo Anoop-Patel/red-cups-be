@@ -103,13 +103,13 @@ export const receiptService = {
       guest: {
         fullName: guest.fullName,
         guestCode: guest.guestCode,
-        maskedMobile: `${guest.countryCode} ${m.slice(0, 2)}${'X'.repeat(Math.max(0, m.length - 5))}${m.slice(-3)}`,
+        maskedMobile: m ? `${guest.countryCode} ${m.slice(0, 2)}${'X'.repeat(Math.max(0, m.length - 5))}${m.slice(-3)}` : '',
         paymentStatus: guest.paymentStatus,
         amountPaid: guest.amountPaid / 100,
         pendingAmount: guest.pendingAmount / 100,
         checkedInAt: guest.checkedInAt ? guest.checkedInAt.toISOString() : null,
       },
-      event: event ? { name: event.name, date: event.date, venue: event.venue } : null,
+      event: event ? { name: event.name, date: event.date, venue: event.venue, ...(event.chiefGuest ? { chiefGuest: event.chiefGuest } : {}) } : null,
       receipt: receipt ? { receiptNo: receipt.receiptNo, generatedAt: receipt.generatedAt.toISOString() } : null,
     };
   },

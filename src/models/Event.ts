@@ -9,6 +9,7 @@ const eventSchema = new Schema(
     venue: { type: String, required: true, trim: true, maxlength: 160 },
     fee: { type: Number, required: true, min: 1 }, // paise
     description: { type: String, default: '', trim: true, maxlength: 1000 },
+    chiefGuest: { type: String, default: '', trim: true, maxlength: 100 },
     registrationStatus: { type: String, enum: ['Open', 'Closed'], default: 'Open' },
   },
   { timestamps: true },

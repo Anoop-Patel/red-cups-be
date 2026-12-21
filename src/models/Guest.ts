@@ -8,7 +8,7 @@ const guestSchema = new Schema(
     verificationToken: { type: String, required: true, unique: true },
     fullName: { type: String, required: true, trim: true, maxlength: 60 },
     countryCode: { type: String, required: true },
-    mobile: { type: String, required: true },
+    mobile: { type: String, default: '' }, // optional
     gender: { type: String, enum: ['Male', 'Female', 'Other'], required: true },
     eventId: { type: Schema.Types.ObjectId, ref: 'Event', required: true },
     registrationDate: { type: String, required: true },
@@ -25,8 +25,12 @@ const guestSchema = new Schema(
 );
 guestSchema.plugin(workspaceScoped);
 guestSchema.index({ workspace: 1, guestCode: 1 }, { unique: true });
-// One registration per phone number per event (race-safe duplicate check)
-guestSchema.index({ eventId: 1, countryCode: 1, mobile: 1 }, { unique: true });
+// One registration per phone number per event (race-safe duplicate check).
+// Partial: guests without a mobile number never collide with each other.
+guestSchema.index(
+  { eventId: 1, countryCode: 1, mobile: 1 },
+  { unique: true, partialFilterExpression: { mobile: { $gt: '' } } },
+);
 guestSchema.index({ createdAt: -1 });
 applyApiTransform(guestSchema, ['totalFee', 'amountPaid', 'pendingAmount'], ['eventId']);
 const guestToJSON = guestSchema.get('toJSON') as { transform: (d: unknown, r: Record<string, unknown>) => unknown };

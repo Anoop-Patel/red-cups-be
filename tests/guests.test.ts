@@ -42,7 +42,6 @@ describe('guest registration', () => {
     [{ fullName: 'A' }, 'fullName', 'Name is too short'],
     [{ fullName: 'Robert<script>' }, 'fullName', 'Use letters, spaces, dots and hyphens only'],
     [{ fullName: 'Agent 007' }, 'fullName', 'Use letters, spaces, dots and hyphens only'],
-    [{ mobile: '' }, 'mobile', 'Mobile number is required'],
     [{ mobile: '98765' }, 'mobile', 'Mobile number must be 10 digits'],
     [{ mobile: '98765432101' }, 'mobile', 'Mobile number must be 10 digits'],
     [{ mobile: '5876543210' }, 'mobile', 'Enter a valid mobile number'],
